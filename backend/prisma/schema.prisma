@@ -1,0 +1,97 @@
+// SignalVault Database Schema (SQLite Compatible)
+// A trading intelligence and research workspace platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// User model with authentication fields
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  role          String    @default("USER") // "USER" or "ADMIN"
+  isActive      Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  signals       Signal[]
+  sessions      Session[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+// Session/Refresh token management
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshToken String   @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// Signal Cards - The main entity for trading intelligence
+model Signal {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  asset       String   // e.g., BTC, ETH, AAPL
+  signalType  String   // "BUY", "SELL", "HOLD", "WATCH"
+  entryPrice  Float?
+  targetPrice Float?
+  stopLoss    Float?
+  confidence  Int      @default(50) // 0-100 percentage
+  riskLevel   String   @default("MEDIUM") // "LOW", "MEDIUM", "HIGH", "EXTREME"
+  status      String   @default("ACTIVE") // "ACTIVE", "ARCHIVED", "EXPIRED"
+  reasoning   String?  // Analysis/reasoning behind the signal
+  tags        String?  // Comma-separated tags for categorization
+  expiresAt   DateTime?
+  isPublic    Boolean  @default(false)
+  viewCount   Int      @default(0)
+
+  // Ownership
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("signals")
+}
+
+// Audit Log for tracking important actions
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String   // e.g., "USER_LOGIN", "SIGNAL_CREATED", "SIGNAL_DELETED"
+  entityType String?  // e.g., "User", "Signal"
+  entityId   String?
+  metadata   String?  // JSON string for additional context
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  // Relations
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
